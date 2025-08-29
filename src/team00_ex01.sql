@@ -35,7 +35,7 @@ max_sum AS (
 )
 
 SELECT total_cost,
-	tour
+	ARRAY_APPEND(tour, 'a') AS tour
 FROM all_point_path
 WHERE total_cost IN ((SELECT * FROM min_sum), (SELECT * FROM max_sum))
 ORDER BY total_cost, tour;
