@@ -1,30 +1,60 @@
-WITH RECURSIVE nodes(i, path, city_1, city_2, cost) AS (
-	SELECT 1, city_1 AS path,
-	city_1, city_2, cost
--- изначальная выборка, запиываем в путь город "а"
-	FROM arcs
-	WHERE city_1 = 'a'
+CREATE TABLE tsp (
+	point1 TEXT,
+	point2 TEXT,
+	cost int
+);
+
+INSERT INTO tsp
+VALUES
+	('a', 'b', 10), ('b', 'a', 10),
+	('a', 'c', 15), ('c', 'a', 15),
+	('a', 'd', 20), ('d', 'a', 20),
+	('b', 'c', 35), ('c', 'b', 35),
+	('b', 'd', 25), ('d', 'b', 25),
+	('c', 'd', 30), ('d', 'c', 30)
+;
+
+ WITH RECURSIVE paths AS (
+	SELECT ARRAY[point1] AS tour,
+		cost AS total_cost,
+		point1,
+		point2
+	FROM tsp 
+	WHERE point1 = 'a'
+	
 	UNION 
-	SELECT i+1, CONCAT(nodes.path, ',', arcs.city_1) AS path,
-	arcs.city_1, arcs.city_2,
-	nodes.cost + arcs.cost
--- на итерациях, добавляем к пути первый город из прикрепленной таблицы путей(arcs) 
--- он же второй город в nodes, по нему связаны таблицы и обновляем цену
-	FROM  nodes
-		JOIN arcs ON nodes.city_2 = arcs.city_1 
-	WHERE path NOT LIKE CONCAT('%', arcs.city_1, '%') --исключает строку с добавленным городом и останавливает цикл, когда города кончатся
-), rows AS (
-	SELECT cost AS total_cost,
-		CONCAT('{', path, ',', city_2, '}') AS tour
-		FROM nodes
-		WHERE i = 4 AND city_2 = 'a'
---берем строки из маршрутов, в которых счетчик дошел до 4 и город во стором столбце a 
+	
+	SELECT ARRAY_APPEND(prev.tour, curr.point1) AS tour,
+		prev.total_cost + curr.cost AS total_cost,
+		curr.point1,
+		curr.point2
+	FROM tsp AS curr
+	JOIN paths AS prev ON prev.point2 = curr.point1 
+	WHERE NOT curr.point1 = ANY (tour)
+),
+
+all_point_path AS (
+	SELECT *  
+	FROM paths 
+	WHERE point2 = 'a' 
+		AND ARRAY_LENGTH(tour, 1) = (SELECT COUNT(DISTINCT(point1)) FROM tsp)
+),
+
+min_sum AS (
+	SELECT MIN(total_cost) 
+	FROM all_point_path
+),
+
+max_sum AS (
+	SELECT MAX(total_cost) 
+	FROM all_point_path
 )
-SELECT * FROM rows
-WHERE total_cost = (SELECT MIN(total_cost) FROM rows)
-ORDER BY total_cost, tour
 
-
+SELECT total_cost,
+	ARRAY_APPEND(tour, 'a')
+FROM all_point_path
+WHERE total_cost IN (SELECT * FROM min_sum)
+ORDER BY total_cost, tour;
 
 
 
